@@ -8,15 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    env:
-      TAG: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,6 +31,23 @@ jobs:
             grep -q "no UPS found" "$RUNNER_TEMP/$bin.log"
             grep -q "stopped$" "$RUNNER_TEMP/$bin.log"
           done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beszel-hid-ups
+          path: beszel-hid-ups*
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: beszel-hid-ups
       - uses: actions/attest@v4
         with:
           subject-path: beszel-hid-ups*
@@ -46,4 +57,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" beszel-hid-ups* SHA256SUMS
