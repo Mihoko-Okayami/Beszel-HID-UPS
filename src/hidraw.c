@@ -13,8 +13,6 @@
 
 #define MAX_FAILURES 3
 
-static char problem[80];
-
 static int load(unsigned int node, const char *name, void *data, unsigned int size) {
 	char path[64];
 	int fd, length;
@@ -70,10 +68,10 @@ static unsigned int extract(const struct ups *ups, const struct field *field) {
 }
 
 static int get_report(int fd, struct report *report) {
-	unsigned int size = report->bytes;
+	unsigned int size;
 	unsigned char data[MAX_REPORT];
 	int length, error;
-	for (;;) {
+	for (size = report->bytes;; size = MAX_REPORT) {
 		data[0] = (unsigned char)report->id;
 		length = ioctl(fd, HIDIOCGFEATURE(size), data);
 		error = length < 0 ? errno : 0;
@@ -85,14 +83,14 @@ static int get_report(int fd, struct report *report) {
 			memcpy(report->data, data, (size_t)length);
 			return 1;
 		}
-		if (error) {
-			snprintf(problem, sizeof(problem), "report 0x%02x: %s", report->id, strerror(error));
-		} else {
-			snprintf(problem, sizeof(problem), "report 0x%02x: unusable answer (length %d, need %u, id 0x%02x)", report->id, length, report->need, data[0]);
-		}
 		if (error == ENODEV) return -1;
-		if (size == MAX_REPORT || (error && error != EOVERFLOW)) return 0;
-		size = MAX_REPORT;
+		if (size < MAX_REPORT && (!error || error == EOVERFLOW)) continue;
+		if (!report->failing && error) {
+			note("report 0x%02x: %s", report->id, strerror(error));
+		} else if (!report->failing) {
+			note("report 0x%02x: unusable answer (length %d, need %u, id 0x%02x)", report->id, length, report->need, data[0]);
+		}
+		return 0;
 	}
 }
 
@@ -111,8 +109,6 @@ int poll_ups(struct ups *ups, unsigned int *values) {
 		if (result < 0) return LOST;
 		if (result && report->failing) {
 			note("report 0x%02x: readable again", report->id);
-		} else if (!result && !report->failing) {
-			note("%s", problem);
 		}
 		report->valid |= result;
 		report->failing = result ? 0 : report->failing + 1;
