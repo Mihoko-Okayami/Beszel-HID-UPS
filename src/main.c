@@ -142,9 +142,7 @@ int main(int argc, char **argv) {
 		if (result == FRESH) {
 			battery = has(&ups, AC_PRESENT) ? !values[AC_PRESENT] || (onlinedischarge_onbattery && values[DISCHARGING]) : values[DISCHARGING] ? 1 : -1;
 			if (battery != last_battery) {
-				if (battery >= 0 || last_battery > 0) {
-					note(battery > 0 ? "on battery" : "on mains");
-				}
+				note(battery > 0 ? "on battery" : "on mains");
 				last_battery = battery;
 			}
 			level = charge_level(values);
